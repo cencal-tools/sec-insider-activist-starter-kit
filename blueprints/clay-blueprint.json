@@ -1,0 +1,85 @@
+{
+  "blueprintType": "clay-http-api-recipe",
+  "formatNote": "Clay has no public JSON import format for HTTP API columns. This file is a complete, machine-readable recipe: copy each field into a Clay 'HTTP API' enrichment column (Integrations > HTTP API), or paste the webhook setup into a Clay table webhook source.",
+  "actor": "cencal-tools/sec-insider-activist-signal-monitor",
+  "storeUrl": "https://apify.com/cencal-tools/sec-insider-activist-signal-monitor",
+  "recipes": [
+    {
+      "name": "Pull daily signals into a Clay table (HTTP API enrichment, run once per table)",
+      "clayColumnType": "HTTP API",
+      "method": "POST",
+      "endpoint": "https://api.apify.com/v2/acts/cencal-tools~sec-insider-activist-signal-monitor/run-sync-get-dataset-items?memory=512&timeout=300&maxTotalChargeUsd=2",
+      "headers": {
+        "Authorization": "Bearer <APIFY_TOKEN>",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "mode": "monitor",
+        "monitorName": "clay-daily",
+        "filingTypes": [
+          "form4",
+          "schedule13d",
+          "eightK"
+        ],
+        "outputMode": "signals"
+      },
+      "responseIsArray": true,
+      "nextSteps": [
+        "Add the column to a single row (the call is not per-company), then use Clay's list expansion or a second table to turn each returned record into a row.",
+        "Keep rows whose recordType is one of: insider_open_market_buy, insider_cluster_buy, insider_large_sale, activist_new_stake, activist_stake_change, material_event_8k."
+      ]
+    },
+    {
+      "name": "Enrich one company row by CIK (only when the row has an SEC CIK)",
+      "clayColumnType": "HTTP API",
+      "method": "POST",
+      "endpoint": "https://api.apify.com/v2/acts/cencal-tools~sec-insider-activist-signal-monitor/run-sync-get-dataset-items?memory=512&timeout=300&maxTotalChargeUsd=1",
+      "headers": {
+        "Authorization": "Bearer <APIFY_TOKEN>",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "mode": "backfill",
+        "dateFrom": "<YYYY-MM-DD>",
+        "dateTo": "<YYYY-MM-DD>",
+        "watchCiks": [
+          "{{CIK}}"
+        ],
+        "outputMode": "signals"
+      },
+      "conditionalRun": "Only run if {{CIK}} is not empty"
+    },
+    {
+      "name": "Receive Actor webhook alerts in a Clay table",
+      "claySourceType": "Webhook",
+      "setup": [
+        "In Clay, create a table with a 'Webhook' source and copy its webhook URL.",
+        "Run the Actor (or its schedule) with input field webhookUrl set to that Clay webhook URL."
+      ],
+      "actorInput": {
+        "mode": "monitor",
+        "monitorName": "clay-webhook",
+        "webhookUrl": "<CLAY_TABLE_WEBHOOK_URL>"
+      },
+      "payloadShape": {
+        "actor": "string",
+        "runId": "string",
+        "monitorName": "string",
+        "generatedAt": "ISO timestamp",
+        "counts": "object of signal recordType -> count (only signals scoring >= webhookMinScore, default 45)",
+        "datasetUrl": "Apify dataset items URL",
+        "topSignals": [
+          {
+            "key": "string",
+            "recordType": "string",
+            "ticker": "string|null",
+            "issuerName": "string",
+            "signalScore": "integer|null",
+            "signalTier": "string|null",
+            "filingIndexUrl": "string|null"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,317 @@
+{
+  "name": "Daily SEC insider cluster buys, 13D activist stakes and 8-K events to Slack/webhook (cencal-tools)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 2-6"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Daily 07:00 UTC Tue-Sat",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/cencal-tools~sec-insider-activist-signal-monitor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "memory",
+              "value": "512"
+            },
+            {
+              "name": "timeout",
+              "value": "300"
+            },
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "2"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"mode\": \"monitor\",\n  \"monitorName\": \"n8n-daily\",\n  \"filingTypes\": [\n    \"form4\",\n    \"schedule13d\",\n    \"eightK\"\n  ],\n  \"outputMode\": \"signals\"\n}",
+        "options": {
+          "timeout": 320000
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Run Apify Actor (sync) and get dataset items",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "notes": "Create a Header Auth credential named Authorization with value: Bearer <APIFY_TOKEN>."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "type-0",
+              "leftValue": "={{ $json.recordType }}",
+              "rightValue": "insider_open_market_buy",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "type-1",
+              "leftValue": "={{ $json.recordType }}",
+              "rightValue": "insider_cluster_buy",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "type-2",
+              "leftValue": "={{ $json.recordType }}",
+              "rightValue": "insider_large_sale",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "type-3",
+              "leftValue": "={{ $json.recordType }}",
+              "rightValue": "activist_new_stake",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "type-4",
+              "leftValue": "={{ $json.recordType }}",
+              "rightValue": "activist_stake_change",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "type-5",
+              "leftValue": "={{ $json.recordType }}",
+              "rightValue": "material_event_8k",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Keep signal records",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "minscore",
+              "leftValue": "={{ $json.signalScore }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "High-score signals (>= 70)",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "signals",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Collect signals",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "msg",
+              "name": "text",
+              "value": "={{ 'SEC insider / activist / 8-K signals (score >= 70): ' + $json.signals.length + '\\n' + $json.signals.slice(0, 15).map(s => '[' + s.signalScore + ' ' + (s.signalTier || '') + '] ' + s.recordType + ': ' + (s.ticker || '') + ' ' + s.issuerName + (s.insiderName ? ' - ' + s.insiderName : '') + (s.dollarValue != null ? ', $' + Math.round(s.dollarValue).toLocaleString('en-US') : '') + (s.maxPercentOfClass != null ? ', ' + s.maxPercentOfClass + '% of class' : '') + ' ' + (s.filingIndexUrl || '')).join('\\n') }}",
+              "type": "string"
+            },
+            {
+              "id": "sig",
+              "name": "signals",
+              "value": "={{ $json.signals }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Build alert message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/REPLACE/WITH/YOUR_WEBHOOK",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, signals: $json.signals }) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Notify Slack / Discord / webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "notes": "Replace the URL with your Slack incoming webhook, Discord webhook, or any HTTPS endpoint. The body has 'text' (Slack reads it) and 'signals'. For Discord, map 'content' instead of 'text' (see README)."
+    }
+  ],
+  "connections": {
+    "Daily 07:00 UTC Tue-Sat": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Actor (sync) and get dataset items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Actor (sync) and get dataset items": {
+      "main": [
+        [
+          {
+            "node": "Keep signal records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep signal records": {
+      "main": [
+        [
+          {
+            "node": "High-score signals (>= 70)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High-score signals (>= 70)": {
+      "main": [
+        [
+          {
+            "node": "Collect signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect signals": {
+      "main": [
+        [
+          {
+            "node": "Build alert message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert message": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack / Discord / webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "meta": {
+    "sourceActor": "https://apify.com/cencal-tools/sec-insider-activist-signal-monitor"
+  }
+}
