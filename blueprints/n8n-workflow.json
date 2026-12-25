@@ -3,6 +3,70 @@
   "nodes": [
     {
       "parameters": {
+        "content": "### How it works\nThis workflow helps equity researchers and compliance teams monitor SEC insider, activist, and material-event filings. A schedule trigger runs Tuesday through Saturday at 07:00 UTC. It calls the cencal-tools SEC Insider and Activist Signal Monitor on Apify, which reads official EDGAR data. The returned dataset can include Form 4 insider open-market buys, insider cluster buys counted across distinct reporting owners, and large insider sales, plus Schedule 13D and 13D/A activist new stakes or stake changes, and material Form 8-K events. The workflow keeps those six signal record types, drops records whose signalScore is below 70, aggregates the rest, and builds an alert with ticker, issuer, insider name, dollar value, percent of class, and filing link. It then posts that alert to Slack, Discord, or another HTTPS webhook. This workflow does not track Form D funding raises, D/A amount-sold deltas, or first-time Form D raisers.\n\n### Setup\nCreate an Apify account and an API token. In n8n, add a Header Auth credential with the header name Authorization and the value Bearer followed by your Apify token, then select that credential on the Run Apify Actor node. Replace the placeholder Slack webhook URL on the Notify node with your Slack incoming webhook, Discord webhook, or other HTTPS endpoint. For Discord, map the message into content instead of text. Optionally change the cron expression, the score threshold of 70, or the Actor input, including filingTypes for form4, schedule13d, and eightK. Run the workflow once manually and confirm the webhook receives the alert. If no signal scores at or above 70, the notification step may receive no items.\n",
+        "height": 620,
+        "width": 1280,
+        "color": 1
+      },
+      "id": "b1b2c3d4-1000-4000-8000-000000000100",
+      "name": "Overview: Insider, activist, and 8-K signals",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -680
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Trigger & Run Apify Actor\nStarts on the weekday schedule and runs the Apify Actor synchronously, returning dataset items.",
+        "height": 360,
+        "width": 680,
+        "color": 7
+      },
+      "id": "b1b2c3d4-1001-4000-8000-000000000101",
+      "name": "Section: Trigger & Run Apify Actor",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Fetch & Filter Signals\nKeeps the workflow's signal record types, drops scores below 70, and collects the remaining signals.",
+        "height": 360,
+        "width": 980,
+        "color": 7
+      },
+      "id": "b1b2c3d4-1002-4000-8000-000000000102",
+      "name": "Section: Fetch & Filter Signals",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Deliver Alerts\nBuilds one alert message and posts it to the configured Slack, Discord, or HTTPS webhook.",
+        "height": 360,
+        "width": 700,
+        "color": 7
+      },
+      "id": "b1b2c3d4-1003-4000-8000-000000000103",
+      "name": "Section: Deliver Alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        -20
+      ]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
@@ -17,8 +81,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        0,
-        0
+        80,
+        100
       ]
     },
     {
@@ -56,8 +120,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        240,
-        0
+        400,
+        100
       ],
       "notes": "Create a Header Auth credential named Authorization with value: Bearer <APIFY_TOKEN>."
     },
@@ -136,8 +200,8 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        480,
-        0
+        860,
+        100
       ]
     },
     {
@@ -170,8 +234,8 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        720,
-        0
+        1160,
+        100
       ]
     },
     {
@@ -185,8 +249,8 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        960,
-        0
+        1460,
+        100
       ]
     },
     {
@@ -214,8 +278,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1200,
-        0
+        1920,
+        100
       ]
     },
     {
@@ -232,8 +296,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1440,
-        0
+        2240,
+        100
       ],
       "notes": "Replace the URL with your Slack incoming webhook, Discord webhook, or any HTTPS endpoint. The body has 'text' (Slack reads it) and 'signals'. For Discord, map 'content' instead of 'text' (see README)."
     }
